@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>В гостях у бабушки — Магазин семян</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{margin:0;font-family:Arial;background:#f7fff5}
+header{background:#ff9800;color:white;text-align:center;padding:20px;position:relative}
+header h1{margin:0;}
+header p{margin:5px 0 0;font-size:16px;}
+.cart-icon{position:absolute;left:20px;top:20px;font-size:28px;cursor:pointer}
+.cart-count{background:red;color:white;border-radius:50%;padding:3px 7px;font-size:14px;margin-left:5px}
+
+.filters{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.filters button{padding:6px 12px;border:none;border-radius:5px;background:#4caf50;color:white;cursor:pointer}
+
+.search-box{display:flex;justify-content:center;margin:10px}
+.search-box input{padding:6px 10px;width:200px;border:1px solid #ddd;border-radius:5px}
+
+.products{display:flex;flex-wrap:wrap;justify-content:center}
+.product{background:white;border:1px solid #ddd;border-radius:10px;padding:10px;margin:10px;width:200px;text-align:center}
+.product img{width:100%;height:140px;object-fit:cover;border-radius:8px}
+
+.qty-box{display:flex;justify-content:center;gap:6px;margin-top:8px;align-items:center}
+.qty-btn{background:#ff9800;border:none;color:white;padding:6px 10px;font-size:16px;border-radius:5px;cursor:pointer}
+.qty-num{min-width:20px;font-weight:bold;text-align:center}
+
+.add-btn{background:#4caf50;border:none;color:white;padding:6px 12px;font-size:14px;border-radius:5px;cursor:pointer;margin-top:8px}
+
+.fly{
+position:fixed;
+z-index:999;
+width:80px;
+height:80px;
+border-radius:10px;
+pointer-events:none;
+transition:.7s cubic-bezier(.4,-0.3,.6,1.5);
+}
+
+.cart-bg{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.4);
+  display:none;
+  z-index:100; }
+
+.cart{
+  position:fixed;
+  top:0;
+  right:-100%;
+  width:80%;
+  max-width:320px;
+  height:100%;
+  background:white;
+  padding:20px;
+  overflow-y:auto;
+  transition:right 0.3s;
+  z-index:150;}
+
+.cart.active{right:0}
+.cart button{margin-left:4px;padding:2px 6px;font-size:12px;background:red;color:white;border:none;border-radius:3px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+<div class="cart-icon" onclick="toggleCart()">🛒 <span id="count" class="cart-count">0</span></div>
+<h1>🌼 В гостях у бабушки</h1>
+<p>Домашние семена для вашего огорода</p>
+</header>
+
+<div class="filters">
+  <button onclick="filterCategory('Все')">Все</button>
+  <button onclick="filterCategory('Томаты')">Томаты</button>
+  <button onclick="filterCategory('Морковь')">Морковь</button>
+  <button onclick="filterCategory('Огурцы')">Огурцы</button>
+  <button onclick="filterCategory('Укроп')">Укроп</button>
+</div>
+
+<div class="search-box">
+  <input type="text" id="search" placeholder="Поиск товара..." oninput="filterSearch()">
+</div>
+
+<div class="products" id="products"></div>
+
+<div class="cart-bg" id="cartBg" onclick="toggleCart()"></div>
+
+<div class="cart" id="cart">
+<h2>Корзина</h2>
+<ul id="list"></ul>
+<p><b>Сумма: <span id="sum">0</span> ₽</b></p>
+<button onclick="clearCart()">Очистить корзину</button>
+</div>
+
+<script>
+// ==== ДАННЫЕ ТОВАРОВ ====
+var cart = [];
+var total = 0;
+var allProducts = [
+  {name:"Гном дерзкая Мэри", price:243, category:"Томаты", img:"https://semena-tut.ru/components/com_jshopping/files/img_products/full_tomat-gnom-sousi-meri.jpg"},
+  {name:"Золотой кошелёк", price:92, category:"Томаты", img:"https://semena-tut.ru/components/com_jshopping/files/img_products/full_tomat-zolotoj-koshelek1.jpg"},
+  {name:"Медовый триумф", price:103, category:"Томаты", img:"https://basket-18.wbbasket.ru/vol2980/part298028/298028949/images/big/1.webp"},
+  {name:"Персики со сливками", price:105, category:"Томаты", img:"https://www.tomat-pomidor.com/uploads/newforum/galleries/239/166-090918010857.jpeg"},
+  {name:"Красный живот", price:54, category:"Томаты", img:"https://www.sadost.ru/img/_big_foto/semena-tomat-red-belly-krasniy-jivot_big_1.jpg"},
+  {name:"Африканец", price:45, category:"Томаты", img:"https://nasenne.by/data/small/39_3.jpg"},
+  {name:"Манго", price:165, category:"Томаты", img:"https://basket-18.wbbasket.ru/vol2992/part299250/299250796/images/c516x688/1.webp"},
+  {name:"Три толстяка", price:92, category:"Томаты", img:"https://nashsad-shop.ru/image/cache/catalog/tom.tritolstjaka-500x500.jpg"},
+  {name:"Медовый", price:91, category:"Томаты", img:"https://avatars.mds.yandex.net/get-mpic/11397991/2a0000018bd773694eddbf6d0fd208f96c1d/orig"},
+  {name:"Пинк айди", price:160, category:"Томаты", img:"https://cdn1.ozone.ru/s3/multimedia-1-y/7036112878.jpg"},
+  {name:"Батырхан", price:140, category:"Томаты", img:"https://sedek.ru/upload/iblock/2e7/tomat_batyr_f1.jpg"},
+  {name:"Алтайский сахарный", price:93, category:"Томаты", img:"https://ir.ozone.ru/s3/multimedia-1-e/8552791490.jpg"},
+  {name:"Марс", price:96, category:"Морковь", img:"https://i2017.otzovik.com/2017/01/10/4325234/img/9450662.jpeg"},
+  {name:"Зимний десерт", price:59, category:"Морковь", img:"https://semenapost.ru/upload/iblock/b4c/09360274_8720_11e7_9a80_d485645420e6_9dd764a1_a79e_11e7_8881_d485645420e6.jpeg"},
+  {name:"Детская сладость", price:60, category:"Морковь", img:"https://tsx.x5static.net/i/400x400-fit/xdelivery/files/82/43/63523ec442c285b8f2f4352efe52.jpg"},
+  {name:"Амстердамска", price:46, category:"Морковь", img:"https://goods-photos.static1-sima-land.com/items/7954830/0/1600.jpg?v=1716429191"},
+  {name:"Маршал", price:55, category:"Морковь", img:"https://basket-26.wbbasket.ru/vol4594/part459409/459409810/images/big/1.webp"},
+  {name:"Соната", price:33, category:"Морковь", img:"https://avatars.mds.yandex.net/i?id=4309658b835246708dbcb13faf251e7c_l-9181330-images-thumbs&n=13"},
+  {name:"Мармеладка", price:118, category:"Морковь", img:"https://avatars.mds.yandex.net/get-mpic/5222168/2a000001931b4c20120eec597499e99c4b8a/orig"},
+  {name:"Алтайская лакомка", price:73, category:"Морковь", img:"https://main-cdn.sbermegamarket.ru/upload/reviews/images/613906/e3-a9/4c-4c/a7-90/34-48/8715a/850aa/613906e3-a94c-4ca7-9034-488715a850aa_0.jpg"},
+  {name:"Медовая сказка", price:148, category:"Морковь", img:"https://avatars.mds.yandex.net/get-mpic/12529549/2a000001909950c8cf3334cdd980fe717701/orig"},
+  {name:"Директор", price:91, category:"Огурцы", img:"https://ir.ozone.ru/s3/multimedia-8/6207510524.jpg"},
+  {name:"Сибирский экспресс", price:96, category:"Огурцы", img:"https://cs.p-static.ru/image/22830551/original.jpg"},
+  {name:"Семеро козлят", price:128, category:"Огурцы", img:"https://i.ytimg.com/vi/vCBhzwDeCKQ/maxresdefault.jpg"},{name:"Кадриль", price:140, category:"Огурцы", img:"https://gavrishshop.ru/sites/default/files/styles/medium/public/images/products/21-05-21/eS_Kadrily_100sht--forcover_0.jpg?itok=NBhrWuQV"},
+  {name:"Кнопа", price:78, category:"Огурцы", img:"https://avatars.mds.yandex.net/i?id=b43df032190848e57c21bf57d2103411_l-3986788-images-thumbs&n=13"},
+  {name:"Мечта дачника", price:116, category:"Огурцы", img:"https://img.7dach.ru/image/600/36/26/91/2018/11/11/f4cf1c.jpg"},
+  {name:"Дальневосточный", price:149, category:"Огурцы", img:"https://basket-16.wbbasket.ru/vol2506/part250682/250682005/images/big/1.webp"},
+  {name:"Вкусная гирлянда", price:159, category:"Огурцы", img:"https://ir.ozone.ru/s3/multimedia-0/6557228340.jpg"},
+  {name:"Филигрань", price:94, category:"Укроп", img:"https://avatars.mds.yandex.net/i?id=0777311d50df839b9296c94effd2efcc_l-3604543-images-thumbs&n=13"},
+  {name:"Аллигатор", price:77, category:"Укроп", img:"https://basket-20.wbbasket.ru/vol3429/part342922/342922399/images/big/1.webp"},
+  {name:"Император", price:81, category:"Укроп", img:"https://1semena.ru/wa-data/public/shop/products/30/05/40530/images/73409/73409.970.jpg"},
+  {name:"Борода монаха", price:84, category:"Укроп", img:"https://static.price.ru/images/models/401x401/posadochniy/material-ukrop-boroda-monaha/28ed51ee38e63948a78787f691b65497.JPEG"}
+];
+
+// ==== РЕНДЕР И ФИЛЬТРЫ ====
+function renderProducts(products){
+  var container=document.getElementById("products");
+  container.innerHTML="";
+  products.forEach(p=>{
+    var div=document.createElement("div");
+    div.className="product"; div.dataset.category=p.category;
+    div.innerHTML=`<img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      <p>${p.price} ₽</p><div class="qty-box" style="display:none;">
+        <button class="qty-btn" onclick="minus('${p.name}')">−</button>
+        <div class="qty-num" id="q_${p.name}">0</div>
+        <button class="qty-btn" onclick="plus('${p.name}',${p.price},this)">+</button>
+      </div>
+      <button class="add-btn" onclick="add('${p.name}',${p.price},this)">Добавить в корзину</button>`;
+    container.appendChild(div);
+  });
+}
+
+function filterCategory(cat){document.querySelectorAll(".product").forEach(p=>{p.style.display=(cat==="Все"||p.dataset.category===cat)?"block":"none";});}
+function filterSearch(){var term=document.getElementById("search").value.toLowerCase();document.querySelectorAll(".product").forEach(p=>{p.style.display=p.querySelector("h3").innerText.toLowerCase().includes(term)?"block":"none";});}
+
+// ==== КОРЗИНА ====
+function saveCart(){ localStorage.setItem("cart", JSON.stringify(cart)); }
+function loadCart(){ var stored=localStorage.getItem("cart"); if(stored) cart=JSON.parse(stored); total=cart.reduce((a,b)=>a+b.price*b.qty,0); }
+function updateAll(){ updateProducts(); updateCart(); }
+function updateProducts(){document.querySelectorAll(".product").forEach(p=>{var name=p.querySelector("h3").innerText; var num=p.querySelector(".qty-num"); var item=cart.find(x=>x.name===name); if(item){num.innerText=item.qty; p.querySelector(".qty-box").style.display="flex"; p.querySelector(".add-btn").style.display="none";} else{num.innerText=0;}});}
+function updateCart(){var list=document.getElementById("list"); list.innerHTML=""; cart.forEach((item,i)=>{var li=document.createElement("li"); li.innerHTML=item.name+" × "+item.qty+" — "+(item.price*item.qty)+" ₽ <button onclick='removeOne("+i+")'>−1</button><button onclick='removeAll("+i+")'>Удалить</button>"; list.appendChild(li);}); document.getElementById("sum").innerText=total; document.getElementById("count").innerText=cart.reduce((a,b)=>a+b.qty,0);}
+
+// ==== ДОБАВЛЕНИЕ ТОВАРОВ И АНИМАЦИЯ ====
+function add(name, price, btn){var product=btn.closest(".product"); var img=product.querySelector("img"); fly(img); var item=cart.find(x=>x.name===name); if(item){item.qty++;} else{cart.push({name,price,qty:1}); product.querySelector(".qty-box").style.display="flex"; btn.style.display="none";} total+=price; updateAll(); saveCart();}
+function plus(name, price, btn){var product=btn.closest(".product"); var img=product.querySelector("img"); fly(img); var item=cart.find(x=>x.name===name); if(!item) return; item.qty++; total+=price; updateAll(); saveCart();}
+function minus(name){var item=cart.find(x=>x.name===name); if(!item)return; item.qty--; total-=item.price; if(item.qty<=0){cart=cart.filter(x=>x.name!==name); document.querySelectorAll(".product").forEach(p=>{if(p.querySelector("h3").innerText===name){p.querySelector(".qty-box").style.display="none"; p.querySelector(".add-btn").style.display="inline-block";}});} updateAll(); saveCart();}
+function removeOne(i){cart[i].qty--; total-=cart[i].price; if(cart[i].qty<=0){var name=cart[i].name; cart.splice(i,1); document.querySelectorAll(".product").forEach(p=>{if(p.querySelector("h3").innerText===name){p.querySelector(".qty-box").style.display="none"; p.querySelector(".add-btn").style.display="inline-block";}});} updateAll(); saveCart();}
+function removeAll(i){total-=cart[i].price*cart[i].qty; var name=cart[i].name; cart.splice(i,1); document.querySelectorAll(".product").forEach(p=>{if(p.querySelector("h3").innerText===name){p.querySelector(".qty-box").style.display="none"; p.querySelector(".add-btn").style.display="inline-block";}}); updateAll(); saveCart();}
+
+function fly(img){var cartIcon=document.querySelector(".cart-icon"); var clone=img.cloneNode(true); var r=img.getBoundingClientRect(); var c=cartIcon.getBoundingClientRect(); clone.classList.add("fly"); clone.style.left=r.left+"px"; clone.style.top=r.top+"px"; document.body.appendChild(clone); setTimeout(()=>{clone.style.left=c.left+"px"; clone.style.top=c.top+"px"; clone.style.width="20px"; clone.style.height="20px"; clone.style.opacity="0.3";},10); setTimeout(()=>clone.remove(),700);}function clearCart(){cart=[]; total=0; document.querySelectorAll(".product").forEach(p=>{p.querySelector(".qty-box").style.display="none"; p.querySelector(".add-btn").style.display="inline-block";}); updateAll(); saveCart();}
+function toggleCart(){var cartEl=document.getElementById("cart"); var bg=document.getElementById("cartBg"); cartEl.classList.toggle("active"); bg.style.display = cartEl.classList.contains("active") ? "block" : "none";}
+
+// ==== ИНИЦИАЛИЗАЦИЯ ====
+renderProducts(allProducts); loadCart(); updateAll();
+</script>
+</body>
+</html>
